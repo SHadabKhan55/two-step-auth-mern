@@ -1,0 +1,9 @@
+const crypto = require("crypto")
+
+function otpGen(){
+    return crypto.randomInt(100000,1000000)
+}
+
+module.exports = {
+    otpGen
+}
