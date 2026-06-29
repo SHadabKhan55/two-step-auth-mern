@@ -6,6 +6,7 @@ const OtpVerify = () => {
     const navigate = useNavigate()
     const location = useLocation()
     const {userId,type} = location.state
+    console.log("token : "+type)
     async function handleSubmit(e) {
       e.preventDefault()
       try {
@@ -14,9 +15,19 @@ const OtpVerify = () => {
           userId,
           type
         })
-        console.log(res)
-        if(res.data.success){
-          navigate("/login")
+        if(type === "register"){
+
+          if(res.data.success){
+            navigate("/login")
+          }
+        }else if(type === "forget-password"){
+          if(res.data.success){
+            navigate("/reset-password",{
+              state:{
+                userId
+              }
+            })
+          }
         }
         
       } catch (error) {

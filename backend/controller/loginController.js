@@ -17,7 +17,7 @@ async function register(req, res) {
         }
 
         const hashPassword = await bcrypt.hash(password, 10)
-        
+
         req.body.password = hashPassword
         const user = await User.create(req.body)
         const otp = otpGen()
@@ -26,7 +26,7 @@ async function register(req, res) {
             user_id: user._id,
             otp,
             type: "register",
-            expireAt: Date.now() + 5 * 60 * 1000
+            expireAt: Date.now() + 15 * 60 * 1000
         })
 
         await emailSend(email, "Verify Register OTP", otp)
@@ -34,7 +34,7 @@ async function register(req, res) {
         return res.status(201).json({
             success: true,
             msg: "account created successfull",
-            user:user
+            user: user
         })
 
     } catch (error) {
@@ -59,7 +59,7 @@ async function otpVerify(req, res) {
         }
 
         const otpVerify = await Otp.findOne({
-            user_id:userId,
+            user_id: userId,
             otp,
             type
         })
@@ -82,8 +82,14 @@ async function otpVerify(req, res) {
             user.emailVarified = true
             await user.save()
         }
+
+        if (type === "forget-password") {
+
+            user.passwordResetAllowed = true
+            await user.save()
+        }
         await Otp.deleteMany({
-            _id: userId,
+            user_id: userId,
             type
         })
 
@@ -116,86 +122,179 @@ async function resendOtp(req, res) {
             _id: userId,
             type
         })
-        
+
         const otp = otpGen()
 
         await Otp.create({
             user_id: user._id,
             otp,
             type: "register",
-            expireAt: Date.now() + 5 * 60 * 1000
+            expireAt: Date.now() + 15 * 60 * 1000
         })
 
         await emailSend(user.email, "Resend Register OTP", otp)
 
         return res.status(200).json({
-            success:true,
-            msg:"resend otp successfull"
+            success: true,
+            msg: "resend otp successfull"
         })
 
     } catch (error) {
         console.log(error)
         return res.status(500).json({
-            success:false,
-            msg:"internal server error"
+            success: false,
+            msg: "internal server error"
         })
-        
+
     }
 }
 
-// async function login(req,res) {
-//     try {
-//         const {email, password} = req.body
+async function forgotPassword(req, res) {
+    try {
+        const { email } = req.body;
 
-//         const user = await User.findOne({email})
-//         if(!user){
-//             return res.status(400).json({
-//                 success:false,
-//                 message:"invalid email"
-//             })
-//         }
-        
-//         const isMatch = await bcrypt.compare(password,user.password)
-        
-//         if(!isMatch){
-//             return res.status(400).json({
-//                 success:false,
-//                 message:"wrong password"
-//             })
-//         }
+        const user = await User.findOne({ email });
 
-//         const otp = otpGen()
+        if (!user) {
+            return res.status(404).json({
+                success: false,
+                msg: "user not found"
+            });
+        }
 
-//         await Otp.create({
-//             user_id: user._id,
-//             otp,
-//             type: "login",
-//             expireAt: Date.now() + 5 * 60 * 1000
-//         })
+        await Otp.deleteMany({
+            user_id: user._id,
+            type: "forget-password"
+        });
 
-//         await emailSend(email, "Verify login OTP", otp)
+        const otp = otpGen();
 
-//         return res.status(200).json({
-//             success: true,
-//             msg: "login successfull",
-//             user:user
-//         })
-        
-        
-        
-//     } catch (error) {
-//         console.log(error)
-//         return res.status(500).json({
-//             success: false,
-//             msg: "internal server error",
-            
-//         })
+        await Otp.create({
+            user_id: user._id,
+            otp,
+            type: "forget-password",
+            expireAt: Date.now() + 15 * 60 * 1000
+        });
 
-//     }
-// }
+        await emailSend(
+            email,
+            "Reset Password OTP",
+            otp
+        );
+
+        return res.status(200).json({
+            success: true,
+            msg: "otp sent successfully",
+            user
+        });
+
+    } catch (error) {
+        console.log(error);
+
+        return res.status(500).json({
+            success: false,
+            msg: "internal server error"
+        });
+    }
+}
+
+async function resetPassword(req, res) {
+    try {
+        const { userId, newPassword } = req.body;
+
+        const user = await User.findById(userId);
+
+        if (!user) {
+            return res.status(404).json({
+                success: false,
+                msg: "user not found"
+            });
+        }
+
+        if (!user.passwordResetAllowed) {
+            return res.status(400).json({
+                success: false,
+                msg: "OTP verification required"
+            });
+
+        }
+        const hashPassword = await bcrypt.hash(newPassword, 10);
+        user.password = hashPassword;
+        user.passwordResetAllowed = false
+
+        await user.save();
+
+        return res.status(200).json({
+            success: true,
+            msg: "password reset successfully"
+        });
+
+    } catch (error) {
+        console.log(error);
+
+        return res.status(500).json({
+            success: false,
+            msg: "internal server error"
+        });
+    }
+}
+
+async function login(req, res) {
+    try {
+        const { email, password } = req.body
+
+        const user = await User.findOne({ email })
+        if (!user) {
+            return res.status(400).json({
+                success: false,
+                message: "invalid email"
+            })
+        }
+
+        const isMatch = await bcrypt.compare(password, user.password)
+
+        if (!isMatch) {
+            return res.status(400).json({
+                success: false,
+                message: "wrong password"
+            })
+        }
+
+        const otp = otpGen()
+
+        await Otp.create({
+            user_id: user._id,
+            otp,
+            type: "login",
+            expireAt: Date.now() + 15 * 60 * 1000
+        })
+
+        await emailSend(email, "Verify login OTP", otp)
+
+        return res.status(200).json({
+            success: true,
+            msg: "login successfull",
+            user: user
+        })
+
+
+
+    } catch (error) {
+        console.log(error)
+        return res.status(500).json({
+            success: false,
+            msg: "internal server error",
+
+        })
+
+    }
+}
 
 module.exports = {
     register,
     otpVerify,
-    resendOtp
+    resendOtp,
+    login,
+    forgotPassword,
+    resetPassword
 }

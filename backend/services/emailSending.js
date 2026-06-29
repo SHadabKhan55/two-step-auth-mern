@@ -13,7 +13,7 @@ async function emailSend(email,subject,otp){
         from:process.env.SYSTEM_EMAIL,
         to:email,
         subject,
-        html:`<h1>verify OTP ${otp} it will expire in 5 min</h1>`
+        html:`<h1>verify OTP ${otp} it will expire in 15 min</h1>`
     })
 }
 

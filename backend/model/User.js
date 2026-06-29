@@ -18,6 +18,11 @@ const userSchema = new mongoose.Schema({
         type:Boolean,
         default:false
     },    
+    
+    passwordResetAllowed: {
+        type: Boolean,
+        default: false
+    }
 })
 
 const User = mongoose.model("users",userSchema)

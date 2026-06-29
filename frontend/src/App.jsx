@@ -4,6 +4,8 @@ import Register from './pages/Register'
 import { createBrowserRouter, Router, RouterProvider } from 'react-router-dom'
 import OtpVerify from './pages/OtpVerify'
 import Login from './pages/Login'
+import ForgetPassword from './pages/ForgetPassword'
+import ResetPassword from './pages/ResetPassword'
 
 const App = () => {
   const router = createBrowserRouter([
@@ -18,6 +20,14 @@ const App = () => {
     {
       path:"/login",
       element:<Login/>
+    },
+    {
+      path:"/forget-password",
+      element:<ForgetPassword/>
+    },
+    {
+      path:"/reset-password",
+      element:<ResetPassword/>
     },
   ])
   return (
