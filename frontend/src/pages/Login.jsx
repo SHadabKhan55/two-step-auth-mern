@@ -21,7 +21,15 @@ const Login = () => {
   async function handleSubmit(e) {
     e.preventDefault()
     try {
-      alert("login successfull")
+      const res = await axios.post("http://localhost:500/login",user)
+            
+            const userId = res.data.user._id
+            navigate("/otp-verify",{
+                state:{
+                    userId,
+                    type:"login"
+                }
+            })
     } catch (error) {
       console.log(error)
     }

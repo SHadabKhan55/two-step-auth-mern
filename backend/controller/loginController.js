@@ -3,6 +3,7 @@ const bcrypt = require("bcrypt")
 const { otpGen } = require("../services/otpGenerate")
 const { Otp } = require("../model/Otp")
 const { emailSend } = require("../services/emailSending")
+const { setUser } = require("../services/auth")
 
 async function register(req, res) {
     try {
@@ -20,7 +21,12 @@ async function register(req, res) {
 
         req.body.password = hashPassword
         const user = await User.create(req.body)
+
         const otp = otpGen()
+        await Otp.deleteMany({
+            user_id: user._id,
+            type: "register"
+        })
 
         await Otp.create({
             user_id: user._id,
@@ -49,7 +55,7 @@ async function register(req, res) {
 async function otpVerify(req, res) {
     try {
         const { otp, userId, type } = req.body
-        console.log(otp)
+        
         const user = await User.findById({ _id: userId })
         if (!user) {
             return res.status(404).json({
@@ -88,6 +94,17 @@ async function otpVerify(req, res) {
             user.passwordResetAllowed = true
             await user.save()
         }
+
+        if (type === "login") {
+
+            const token = setUser(user)
+
+            res.cookie("uid", token, {
+                httpOnly: true,
+                maxAge: 7 * 60 * 60 * 1000 // 7 hr
+            });
+        }
+
         await Otp.deleteMany({
             user_id: userId,
             type
@@ -261,7 +278,10 @@ async function login(req, res) {
         }
 
         const otp = otpGen()
-
+        await Otp.deleteMany({
+            user_id: user._id,
+            type: "login"
+        })
         await Otp.create({
             user_id: user._id,
             otp,
@@ -290,11 +310,31 @@ async function login(req, res) {
     }
 }
 
+function isUserLogin(req, res) {
+    console.log(req.user)
+    return res.status(200).json({
+        success: true,
+        message: "login successfull"
+    })
+}
+
+function logout(req,res) {
+    
+    res.clearCookie("uid");
+
+    return res.status(200).json({
+        success: true,
+        message: "Logout successful"
+    });
+}
+
 module.exports = {
     register,
     otpVerify,
     resendOtp,
     login,
     forgotPassword,
-    resetPassword
+    resetPassword,
+    isUserLogin,
+    logout,
 }
